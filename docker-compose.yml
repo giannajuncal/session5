@@ -1,0 +1,26 @@
+﻿version: '3.8'
+services:
+  jmeter:
+    image: justb4/jmeter:5.6.3
+    working_dir: /work
+    volumes:
+      - ./test-plans:/work/test-plans
+      - ./config:/work/config
+      - ./results:/work/results
+    command: >
+      sh -c "
+      rm -rf results/html-report results/results.jtl 2>/dev/null || true &&
+      jmeter -n
+        -t test-plans/api-performance.jmx
+        -p config/test.properties
+        -l results/results.jtl
+        -e -o results/html-report &&
+      awk -F, 'NR>1{a[++n]=; total++; if(!=\"true\") err++}
+               END{
+                 asort(a);
+                 p95=a[int(n*0.95)];
+                 er=(err/total)*100;
+                 print \"P95=\",p95,\"ms  ErrorRate=\",er,\"%\";
+                 if(p95>500 || er>1.0) exit 1;
+               }' results/results.jtl
+      "
